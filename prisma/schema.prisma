@@ -1,0 +1,397 @@
+// Family Financial Governance System - Database Schema
+// PostgreSQL with Prisma ORM
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum UserRole {
+  ADMIN
+  EARNING_MEMBER
+  FAMILY_MEMBER
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  INVITED
+}
+
+enum ExpenseStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NotificationType {
+  EXPENSE_CREATED
+  APPROVAL_REQUIRED
+  APPROVAL_GRANTED
+  APPROVAL_REJECTED
+  MAJOR_PURCHASE
+  RECONCILIATION_MISMATCH
+  MEMBER_ADDED
+  BUDGET_ALERT
+  SYSTEM
+}
+
+enum ReconciliationStatus {
+  PENDING
+  MATCHED
+  MISMATCHED
+  RESOLVED
+}
+
+// ============================================
+// MODELS
+// ============================================
+
+model Family {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  members  User[]
+  settings FamilySettings?
+  budgets  Budget[]
+
+  @@map("families")
+}
+
+model User {
+  id             String     @id @default(cuid())
+  email          String     @unique
+  name           String
+  passwordHash   String     @map("password_hash")
+  phone          String?    @unique
+  avatarUrl      String?    @map("avatar_url")
+  role           UserRole   @default(FAMILY_MEMBER)
+  status         UserStatus @default(ACTIVE)
+  emailVerified  DateTime?  @map("email_verified")
+  lastLoginAt    DateTime?  @map("last_login_at")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  familyId String @map("family_id")
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  expenses             Expense[]
+  incomes              Income[]
+  approvalRequests     ExpenseApproval[]      @relation("ApprovalRequester")
+  approvalDecisions    ExpenseApproval[]      @relation("ApprovalDecider")
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+  reconciliationReviews ReconciliationReport[] @relation("ReconciliationReviewer")
+  reconciliationEntries ReconciliationEntry[]
+
+  accounts Account[]
+  sessions Session[]
+
+  @@index([familyId])
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+// NextAuth.js models
+model Account {
+  id                String  @id @default(cuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ============================================
+// FINANCIAL MODELS
+// ============================================
+
+model ExpenseCategory {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  slug        String  @unique
+  icon        String?
+  color       String?
+  description String?
+  isSystem    Boolean @default(false) @map("is_system")
+  isActive    Boolean @default(true) @map("is_active")
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  expenses Expense[]
+
+  @@map("expense_categories")
+}
+
+model Expense {
+  id          String        @id @default(cuid())
+  amount      Decimal       @db.Decimal(12, 2)
+  description String
+  notes       String?
+  date        DateTime      @default(now())
+  status      ExpenseStatus @default(DRAFT)
+  isRecurring Boolean       @default(false) @map("is_recurring")
+  isFamilyExpense Boolean   @default(false) @map("is_family_expense")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  userId     String          @map("user_id")
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId String          @map("category_id")
+  category   ExpenseCategory @relation(fields: [categoryId], references: [id])
+
+  approval      ExpenseApproval?
+  justification MajorPurchaseJustification?
+  attachments   Attachment[]
+  reconciliationEntries ReconciliationEntry[]
+
+  @@index([userId])
+  @@index([categoryId])
+  @@index([date])
+  @@index([status])
+  @@index([userId, date])
+  @@map("expenses")
+}
+
+model Income {
+  id          String   @id @default(cuid())
+  amount      Decimal  @db.Decimal(12, 2)
+  source      String
+  description String?
+  date        DateTime @default(now())
+  isRecurring Boolean  @default(false) @map("is_recurring")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([date])
+  @@index([userId, date])
+  @@map("incomes")
+}
+
+model ExpenseApproval {
+  id             String         @id @default(cuid())
+  status         ApprovalStatus @default(PENDING)
+  reason         String?
+  rejectionNotes String?        @map("rejection_notes")
+  decidedAt      DateTime?      @map("decided_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  expenseId   String @unique @map("expense_id")
+  expense     Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  requesterId String @map("requester_id")
+  requester   User   @relation("ApprovalRequester", fields: [requesterId], references: [id])
+
+  deciderId   String? @map("decider_id")
+  decider     User?   @relation("ApprovalDecider", fields: [deciderId], references: [id])
+
+  @@index([status])
+  @@index([requesterId])
+  @@index([deciderId])
+  @@map("expense_approvals")
+}
+
+model MajorPurchaseJustification {
+  id                   String @id @default(cuid())
+  whyNeeded            String @map("why_needed") @db.Text
+  advantages           String @db.Text
+  disadvantages        String @db.Text
+  alternativesConsidered String @map("alternatives_considered") @db.Text
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  expenseId String  @unique @map("expense_id")
+  expense   Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@map("major_purchase_justifications")
+}
+
+model Attachment {
+  id        String   @id @default(cuid())
+  fileName  String   @map("file_name")
+  fileUrl   String   @map("file_url")
+  fileType  String   @map("file_type")
+  fileSize  Int      @map("file_size")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  expenseId String  @map("expense_id")
+  expense   Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@map("attachments")
+}
+
+// ============================================
+// RECONCILIATION
+// ============================================
+
+model ReconciliationReport {
+  id        String               @id @default(cuid())
+  date      DateTime
+  status    ReconciliationStatus @default(PENDING)
+  notes     String?
+  createdAt DateTime             @default(now()) @map("created_at")
+  updatedAt DateTime             @updatedAt @map("updated_at")
+
+  reviewerId String? @map("reviewer_id")
+  reviewer   User?   @relation("ReconciliationReviewer", fields: [reviewerId], references: [id])
+
+  entries ReconciliationEntry[]
+
+  @@index([date])
+  @@index([status])
+  @@map("reconciliation_reports")
+}
+
+model ReconciliationEntry {
+  id              String               @id @default(cuid())
+  submittedAmount Decimal              @db.Decimal(12, 2) @map("submitted_amount")
+  actualAmount    Decimal?             @db.Decimal(12, 2) @map("actual_amount")
+  variance        Decimal?             @db.Decimal(12, 2)
+  status          ReconciliationStatus @default(PENDING)
+  notes           String?
+  createdAt       DateTime             @default(now()) @map("created_at")
+
+  reportId  String              @map("report_id")
+  report    ReconciliationReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  userId    String  @map("user_id")
+  user      User    @relation(fields: [userId], references: [id])
+
+  expenseId String? @map("expense_id")
+  expense   Expense? @relation(fields: [expenseId], references: [id])
+
+  @@index([reportId])
+  @@index([userId])
+  @@map("reconciliation_entries")
+}
+
+// ============================================
+// NOTIFICATIONS & AUDIT
+// ============================================
+
+model Notification {
+  id        String           @id @default(cuid())
+  type      NotificationType
+  title     String
+  message   String
+  data      Json?
+  isRead    Boolean          @default(false) @map("is_read")
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  oldData    Json?    @map("old_data")
+  newData    Json?    @map("new_data")
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================
+// SETTINGS
+// ============================================
+
+model FamilySettings {
+  id                    String  @id @default(cuid())
+  approvalThreshold     Decimal @default(1000) @db.Decimal(12, 2) @map("approval_threshold")
+  majorPurchaseThreshold Decimal @default(6000) @db.Decimal(12, 2) @map("major_purchase_threshold")
+  currency              String  @default("INR")
+  timezone              String  @default("Asia/Kolkata")
+  notificationsEnabled  Boolean @default(true) @map("notifications_enabled")
+  emailNotifications    Boolean @default(true) @map("email_notifications")
+  dailyReconciliation   Boolean @default(true) @map("daily_reconciliation")
+
+  familyId String @unique @map("family_id")
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@map("family_settings")
+}
+
+model Budget {
+  id        String   @id @default(cuid())
+  month     Int
+  year      Int
+  amount    Decimal  @db.Decimal(12, 2)
+  category  String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  familyId String @map("family_id")
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, month, year, category])
+  @@index([familyId])
+  @@map("budgets")
+}
