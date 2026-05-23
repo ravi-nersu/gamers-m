@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
   LayoutDashboard, Receipt, Wallet, CheckCircle, BarChart3,
-  Scale, Users, Bell, ScrollText, Settings, ChevronLeft, X,
+  Scale, Users, Bell, ScrollText, Settings, ChevronLeft, X, Package,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getNavItemsForRole } from "@/config/navigation";
@@ -15,7 +15,7 @@ import type { UserRole } from "@prisma/client";
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard, Receipt, Wallet, CheckCircle, BarChart3,
-  Scale, Users, Bell, ScrollText, Settings,
+  Scale, Users, Bell, ScrollText, Settings, Package,
 };
 
 export function Sidebar() {
@@ -40,7 +40,8 @@ export function Sidebar() {
         className={cn(
           "fixed inset-y-0 left-0 z-50 flex flex-col border-r bg-card transition-all duration-300 lg:relative lg:z-auto",
           sidebarCollapsed ? "w-[72px]" : "w-64",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
+          "hidden lg:flex"
         )}
       >
         {/* Logo */}

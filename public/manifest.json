@@ -90,6 +90,18 @@
       "short_name": "Approvals",
       "url": "/dashboard/approvals",
       "description": "Review pending expense approvals"
+    },
+    {
+      "name": "Home Inventory",
+      "short_name": "Inventory",
+      "url": "/dashboard/inventory",
+      "description": "Track your home items, expiry dates and warranties"
+    },
+    {
+      "name": "Add Inventory Item",
+      "short_name": "Add Item",
+      "url": "/dashboard/inventory/new",
+      "description": "Quickly add an item to your home inventory"
     }
   ]
 }

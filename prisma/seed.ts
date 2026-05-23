@@ -21,6 +21,28 @@ const CATEGORIES = [
   { name: "Food & Dining", slug: "food-dining", icon: "UtensilsCrossed", color: "#f43f5e" },
 ];
 
+const INVENTORY_CATEGORIES = [
+  { name: "Electronics", slug: "electronics", icon: "Cpu", color: "#3b82f6", defaultShelfLifeDays: null },
+  { name: "Groceries", slug: "inv-groceries", icon: "ShoppingCart", color: "#22c55e", defaultShelfLifeDays: 14 },
+  { name: "Vegetables", slug: "vegetables", icon: "Carrot", color: "#84cc16", defaultShelfLifeDays: 7 },
+  { name: "Fruits", slug: "fruits", icon: "Apple", color: "#f97316", defaultShelfLifeDays: 7 },
+  { name: "Meat & Poultry", slug: "meat-poultry", icon: "Drumstick", color: "#dc2626", defaultShelfLifeDays: 3 },
+  { name: "Dairy", slug: "dairy", icon: "Milk", color: "#fef3c7", defaultShelfLifeDays: 7 },
+  { name: "Cooked Food", slug: "cooked-food", icon: "ChefHat", color: "#f59e0b", defaultShelfLifeDays: 2 },
+  { name: "Medicines", slug: "medicines", icon: "Pill", color: "#ef4444", defaultShelfLifeDays: null },
+  { name: "Furniture", slug: "furniture", icon: "Sofa", color: "#a16207", defaultShelfLifeDays: null },
+  { name: "Bedding & Linen", slug: "bedding", icon: "Bed", color: "#a78bfa", defaultShelfLifeDays: null },
+  { name: "Kitchenware", slug: "kitchenware", icon: "Utensils", color: "#06b6d4", defaultShelfLifeDays: null },
+  { name: "Toys & Games", slug: "toys", icon: "Gamepad2", color: "#ec4899", defaultShelfLifeDays: null },
+  { name: "Clothing", slug: "clothing", icon: "Shirt", color: "#8b5cf6", defaultShelfLifeDays: null },
+  { name: "Chargers & Cables", slug: "chargers", icon: "Cable", color: "#475569", defaultShelfLifeDays: null },
+  { name: "Cleaning Supplies", slug: "cleaning", icon: "SprayCan", color: "#0ea5e9", defaultShelfLifeDays: null },
+  { name: "Beauty & Personal Care", slug: "personal-care", icon: "Sparkles", color: "#f472b6", defaultShelfLifeDays: null },
+  { name: "Tools & Hardware", slug: "tools", icon: "Wrench", color: "#525252", defaultShelfLifeDays: null },
+  { name: "Books & Stationery", slug: "books", icon: "Book", color: "#0891b2", defaultShelfLifeDays: null },
+  { name: "Other", slug: "inv-other", icon: "Package", color: "#78716c", defaultShelfLifeDays: null },
+];
+
 async function main() {
   console.log("🌱 Seeding database...");
 
@@ -35,6 +57,10 @@ async function main() {
   await prisma.expense.deleteMany();
   await prisma.income.deleteMany();
   await prisma.budget.deleteMany();
+  await prisma.inventoryHistory.deleteMany();
+  await prisma.inventoryImage.deleteMany();
+  await prisma.inventoryItem.deleteMany();
+  await prisma.inventoryCategory.deleteMany();
   await prisma.familySettings.deleteMany();
   await prisma.session.deleteMany();
   await prisma.account.deleteMany();
@@ -50,7 +76,17 @@ async function main() {
       })
     )
   );
-  console.log(`✅ Created ${categories.length} categories`);
+  console.log(`✅ Created ${categories.length} expense categories`);
+
+  // Inventory categories
+  const inventoryCategories = await Promise.all(
+    INVENTORY_CATEGORIES.map((cat, idx) =>
+      prisma.inventoryCategory.create({
+        data: { ...cat, isSystem: true, sortOrder: idx },
+      })
+    )
+  );
+  console.log(`✅ Created ${inventoryCategories.length} inventory categories`);
 
   // Create family
   const family = await prisma.family.create({
@@ -180,6 +216,54 @@ async function main() {
   });
 
   console.log("✅ Created notifications");
+
+  // Seed a few inventory items so the dashboard has data
+  const findCat = (slug: string) => inventoryCategories.find((c) => c.slug === slug)!;
+  const now = new Date();
+  const daysFromNow = (d: number) => new Date(now.getTime() + d * 24 * 60 * 60 * 1000);
+
+  const inventoryDemo = [
+    { name: "LG 43\" Smart TV", categorySlug: "electronics", brand: "LG", quantity: 1, location: "Living Room", purchasePrice: 38000, purchaseDate: daysFromNow(-120), warrantyUntil: daysFromNow(610), status: "ACTIVE" as const, addedById: admin.id },
+    { name: "Tomatoes (1 kg)", categorySlug: "vegetables", quantity: 1, unit: "kg", location: "Fridge", purchasePrice: 60, purchaseDate: daysFromNow(-2), expiryDate: daysFromNow(5), status: "ACTIVE" as const, addedById: earner.id },
+    { name: "Whole Wheat Bread", categorySlug: "inv-groceries", brand: "Modern", quantity: 2, unit: "packs", location: "Pantry", purchasePrice: 90, purchaseDate: daysFromNow(-1), expiryDate: daysFromNow(2), status: "ACTIVE" as const, addedById: earner.id },
+    { name: "Milk (1L Pouch)", categorySlug: "dairy", brand: "Heritage", quantity: 4, unit: "litres", location: "Fridge", purchasePrice: 240, purchaseDate: daysFromNow(0), expiryDate: daysFromNow(3), status: "ACTIVE" as const, addedById: admin.id },
+    { name: "Crocin (Paracetamol)", categorySlug: "medicines", brand: "GSK", quantity: 1, unit: "strip", location: "Medicine Cabinet", purchasePrice: 35, purchaseDate: daysFromNow(-30), expiryDate: daysFromNow(540), status: "ACTIVE" as const, addedById: admin.id },
+    { name: "King Size Bed", categorySlug: "furniture", brand: "Wakefit", quantity: 1, location: "Bedroom", purchasePrice: 32000, purchaseDate: daysFromNow(-400), warrantyUntil: daysFromNow(330), status: "ACTIVE" as const, addedById: admin.id },
+    { name: "Phone Charger (USB-C)", categorySlug: "chargers", brand: "Anker", quantity: 3, location: "Drawer", purchasePrice: 1200, purchaseDate: daysFromNow(-60), status: "ACTIVE" as const, addedById: member.id },
+    { name: "Memory Pillows", categorySlug: "bedding", quantity: 4, location: "Bedroom", purchasePrice: 2400, purchaseDate: daysFromNow(-90), status: "ACTIVE" as const, addedById: earner.id },
+    { name: "Lego City Set", categorySlug: "toys", quantity: 1, location: "Kid's Room", purchasePrice: 4500, purchaseDate: daysFromNow(-15), status: "ACTIVE" as const, addedById: member.id },
+    { name: "Stainless Steel Pan Set", categorySlug: "kitchenware", brand: "Prestige", quantity: 1, location: "Kitchen", purchasePrice: 2800, purchaseDate: daysFromNow(-200), warrantyUntil: daysFromNow(165), status: "ACTIVE" as const, addedById: earner.id },
+  ];
+
+  for (const item of inventoryDemo) {
+    const created = await prisma.inventoryItem.create({
+      data: {
+        familyId: family.id,
+        categoryId: findCat(item.categorySlug).id,
+        addedById: item.addedById,
+        name: item.name,
+        brand: item.brand,
+        quantity: item.quantity,
+        unit: item.unit,
+        location: item.location,
+        purchasePrice: item.purchasePrice,
+        purchaseDate: item.purchaseDate,
+        expiryDate: item.expiryDate,
+        warrantyUntil: item.warrantyUntil,
+        status: item.status,
+      },
+    });
+    await prisma.inventoryHistory.create({
+      data: {
+        itemId: created.id,
+        actorId: item.addedById,
+        event: "CREATED",
+        message: `Added ${item.name}`,
+      },
+    });
+  }
+  console.log(`✅ Created ${inventoryDemo.length} inventory items`);
+
   console.log("\n🎉 Seed complete!\n");
   console.log("Demo accounts:");
   console.log("  Admin:          admin@familyfinance.app / Admin@123");

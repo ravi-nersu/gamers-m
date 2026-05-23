@@ -10,6 +10,7 @@ export interface NavItem {
 export const navigationItems: NavItem[] = [
   { title: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", roles: ["ADMIN", "EARNING_MEMBER", "FAMILY_MEMBER"] },
   { title: "Expenses", href: "/dashboard/expenses", icon: "Receipt", roles: ["ADMIN", "EARNING_MEMBER", "FAMILY_MEMBER"] },
+  { title: "Inventory", href: "/dashboard/inventory", icon: "Package", roles: ["ADMIN", "EARNING_MEMBER", "FAMILY_MEMBER"] },
   { title: "Income", href: "/dashboard/income", icon: "Wallet", roles: ["ADMIN", "EARNING_MEMBER"] },
   { title: "Approvals", href: "/dashboard/approvals", icon: "CheckCircle", roles: ["ADMIN", "EARNING_MEMBER", "FAMILY_MEMBER"] },
   { title: "Analytics", href: "/dashboard/analytics", icon: "BarChart3", roles: ["ADMIN", "EARNING_MEMBER"] },
