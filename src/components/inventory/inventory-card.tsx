@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { MapPin, Hash } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { InventoryIcon } from "./inventory-icon";
 import { ExpiryBadge } from "./expiry-badge";
 import { formatCurrency } from "@/lib/utils";
@@ -94,9 +94,8 @@ export function InventoryCard({ item }: { item: InventoryCardItem }) {
               <span className="truncate">{item.location}</span>
             </span>
           )}
-          <span className="flex items-center gap-1 whitespace-nowrap">
-            <Hash className="h-3 w-3" />
-            {item.quantity}
+          <span className="whitespace-nowrap font-medium tabular-nums">
+            Qty {item.quantity}
             {item.unit ? ` ${item.unit}` : ""}
           </span>
         </div>
